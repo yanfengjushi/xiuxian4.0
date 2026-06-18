@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>修真录 · 太初纪元</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:#1a1a1a;color:#d4c5a9;font-family:"Noto Serif SC",serif;padding:10px;display:flex;justify-content:center}
+    .container{max-width:420px;width:100%}
+    .panel{background:#2b2b2b;border:1px solid #5a4a3a;border-radius:12px;padding:14px;margin:8px 0;box-shadow:0 2px 6px rgba(0,0,0,0.5)}
+    .btn{display:block;width:100%;padding:14px;margin:6px 0;background:#3d3226;color:#e3d5b8;border:none;border-radius:8px;font-size:1.2em;text-align:center;cursor:pointer;transition:0.2s}
+    .btn:active{background:#5a4a32}
+    .btn.small{font-size:0.95em;padding:10px;margin:4px 0;background:#2a2a2a}
+    .btn.green{background:#2d4a32}
+    .btn.gold{background:#4a3a1e}
+    .btn.red{background:#4a2020}
+    .btn.blue{background:#1a3a4a}
+    .btn.purple{background:#3a1e4a}
+    #log{background:#0f0f0f;padding:10px;height:180px;overflow-y:auto;white-space:pre-wrap;font-size:0.95em;line-height:1.5;border-radius:8px}
+    input{width:100%;padding:12px;background:#1e1e1e;border:1px solid #5a4a3a;color:#d4c5a9;border-radius:8px;font-size:1em;margin:8px 0}
+    .flex-row{display:flex;gap:8px}
+    .flex-row .btn{flex:1}
+    .badge{display:inline-block;background:#4a3a1e;padding:2px 8px;border-radius:6px;font-size:0.8em;margin-left:4px}
+    .elite-badge{background:#b8860b;color:#000}
+    .boss-badge{background:#8b0000;color:#fff}
+    .special-badge{background:#ff69b4;color:#000}
+    .pet-card{background:#1e1e1e;border:1px solid #5a4a3a;border-radius:8px;padding:8px;margin:4px 0}
+    .story{background:#1a1a2e;border:1px solid #4a4a6a;border-radius:8px;padding:12px;margin:12px 0;color:#c0c0e0}
+    .inv-item{display:flex;justify-content:space-between;align-items:center;background:#1e1e1e;padding:8px;border-radius:6px;margin:4px 0}
+    .inv-item span{flex:1}
+    .inv-item button{margin-left:4px;padding:6px 10px;font-size:0.9em;background:#3d3226;border:none;color:#e3d5b8;border-radius:4px}
+  </style>
+</head>
+<body>
+<div class="container" id="app">
+  <div class="panel" style="text-align:center"><p>正在加载修真世界...</p ></div>
+</div>
+<script>
+
+// ========== 全局错误捕获 ==========
+window.onerror = function(msg) {
+  document.getElementById('app').innerHTML = `<div class="panel" style="color:red"><h3>游戏加载异常</h3><p>${msg}</p ><button class="btn" onclick="localStorage.clear();location.reload();">清除存档并刷新</button></div>`;
+};
+
+// ========== 常量 ==========
+const MAJOR = ["凡人","练气","筑基","金丹","元婴","化神","渡劫","大乘"];
+const MINOR = ["初期","中期","圆满"];
+const EXP_TABLE = [
+  { minor:[0,80,160], major:250 },{ minor:[0,300,600], major:1000 },{ minor:[0,1200,2400], major:4000 },
+  { minor:[0,5000,10000], major:16000 },{ minor:[0,18000,36000], major:55000 },{ minor:[0,60000,120000], major:180000 },
+  { minor:[0,200000,400000], major:600000 },{ minor:[0,800000,1600000], major:2500000 }
+];
+const ATK_MAJ = [0,5,15,35,70,130,220,350], DEF_MAJ = [0,3,10,25,50,90,150,240], HP_MAJ = [0,20,50,100,180,300,500,800];
+const ATK_MIN = [0,2,5], DEF_MIN = [0,1,3], HP_MIN = [0,8,15];
+
+const LINGGENS = ["金灵根","木灵根","水灵根","火灵根","土灵根","风灵根","雷灵根","冰灵根"];
+const LING_SPEED = { "金灵根":1.05, "木灵根":1.1, "水灵根":1.05, "火灵根":1.15, "土灵根":1.0, "风灵根":1.2, "雷灵根":1.25, "冰灵根":1.1 };
+
+const GONGFA = { "吐纳术":{hp:20}, "金刚体":{def:8}, "烈焰诀":{atk:10}, "春风化雨":{hp:30,def:5}, "幽冥心经":{atk:15,hp:-10}, "星辰诀":{hp:40,atk:5}, "不灭金身":{def:20,hp:30}, "冰心诀":{qi:15}, "焚天功":{atk:20,def:-5}, "万木逢春":{hp:60} };
+const WUJI = { "基础剑法":{dmg:5,cost:10}, "雷霆一击":{dmg:20,cost:25}, "回春术":{heal:30,cost:15}, "破军枪":{dmg:15,cost:20}, "寒冰掌":{dmg:18,cost:22}, "烈焰斩":{dmg:25,cost:30}, "疾风刺":{dmg:12,cost:12}, "地裂击":{dmg:22,cost:28}, "噬魂咒":{dmg:30,cost:35}, "万剑归宗":{dmg:40,cost:50} };
+const FABAO = { "青冥剑":{atk:12}, "玄武盾":{def:15}, "灵玉坠":{hp:40}, "疾风靴":{def:5}, "血魂珠":{atk:8,hp:20}, "龙纹鼎":{atk:10,def:10}, "乾坤圈":{atk:15,hp:10}, "定风珠":{def:20}, "雷劫木":{hp:50,atk:5}, "凤凰翎":{atk:18} };
+const PETS = { "小灵狐":{base:1}, "玄龟":{base:2}, "金翅鸟":{base:2}, "冰晶兽":{base:3}, "雷豹":{base:3}, "灵芝仙":{base:1}, "九尾幼崽":{base:4}, "火凤雏":{base:4}, "幽冥虎":{base:3}, "星辰鹿":{base:2} };
+const WEAPONS = { "铁剑":{atk:5}, "青铜剑":{atk:12}, "寒冰剑":{atk:18}, "玄铁重剑":{atk:25}, "血饮刀":{atk:30}, "雷神锤":{atk:35}, "雨月喵柴刀":{atk:0, hpMultiplier:2} };
+const ARMORS = { "布衣":{def:3}, "皮甲":{def:8}, "锁子甲":{def:15}, "玄铁甲":{def:22}, "龙鳞甲":{def:30}, "天罡甲":{def:40} };
+const JEWELRY = { "铜戒指":{hp:10}, "玉镯":{hp:25}, "灵晶坠":{hp:40}, "星辰戒":{hp:60}, "龙凤佩":{hp:80} };
+const DAN = { "续命丹":{hpFull:true}, "回春散":{heal:0.5}, "龙虎丹":{atkBuff:20}, "培元丹":{exp:200}, "凝气丹":{exp:500} };
+
+const STORIES = [
+  {text:"路遇重伤散修，是否救助？", opt:[
+    {text:"救助（消耗30灵石）",act:()=>{if(player.spiritStones>=30){player.spiritStones-=30;addLog("散修感激，赠与你一部功法残卷。");addToInventory(randomDropItem());}else addLog("灵石不足。");}},
+    {text:"无视离开",act:()=>addLog("你冷漠离去，什么事也没发生。")}
+  ]},
+  {text:"发现上古传送阵，是否进入？", opt:[
+    {text:"勇敢进入",act:()=>{if(Math.random()<0.5){player.exp+=200;addLog("灵气浓郁，修为大增！");}else{player.hp-=30;addLog("传送阵崩塌，受了些伤。");}}},
+    {text:"谨慎绕开",act:()=>addLog("你选择稳妥，继续前行。")}
+  ]},
+  {text:"遇到山贼拦路，如何应对？", opt:[
+    {text:"正面迎战",act:()=>{if(player.atk>30){player.spiritStones+=100;addLog("击败山贼，缴获灵石。");}else{player.hp-=20;addLog("苦战一番，受了轻伤。");}}},
+    {text:"绕路躲避",act:()=>addLog("悄悄绕开，相安无事。")}
+  ]},
+  {text:"天降异宝，无数修士抢夺！", opt:[
+    {text:"参与抢夺",act:()=>{if(Math.random()<0.3){addToInventory(randomDropItem());addLog("抢到一件宝物！");}else{player.hp-=50;addLog("抢夺失败，被打伤。");}}},
+    {text:"远远观望",act:()=>addLog("异宝被他人夺走。")}
+  ]}
+];
+const ITEM_TYPES = { weapon:'武器', armor:'防具', jewelry:'饰品', gongfa:'功法', wuji:'武技', fabao:'法宝', dan:'丹药', egg:'灵兽蛋', other:'其他' };
+const MOB_TYPES = {
+  normal:{name:'普通',prob:0.7,mult:1.0,expMult:1.0,stoneMult:1.0,dropChance:0.3},
+  elite:{name:'精英',prob:0.25,mult:1.5,expMult:2.0,stoneMult:2.0,dropChance:0.6},
+  boss:{name:'首领',prob:0.05,mult:2.5,expMult:5.0,stoneMult:5.0,dropChance:1.0}
+};
+
+// ========== 数据模型 ==========
+function createPlayer(name){
+  const num = Math.floor(Math.random()*3)+1;
+  const gens = [...LINGGENS].sort(()=>Math.random()-0.5).slice(0,num);
+  return {
+    name, realm:0, stage:0, exp:0,
+    hp:100, maxHp:100, atk:10, def:5, qi:50, maxQi:50,
+    spiritStones:200, linggen:gens,
+    equipment:{weapon:null,armor:null,jewelry:null},
+    equipmentEnhance:{},
+    inventory:[],
+    pets:[], battlePet:null, atkBuff:0,
+    giftClaimed:false
+  };
+}
+function recalc(p){
+  const major=p.realm, minor=p.stage;
+  p.maxHp=100+HP_MAJ[major]+HP_MIN[minor]; p.atk=10+ATK_MAJ[major]+ATK_MIN[minor]; p.def=5+DEF_MAJ[major]+DEF_MIN[minor];
+  p.maxQi=50+major*15+minor*5;
+  if(p.equipment.weapon){ const w=WEAPONS[p.equipment.weapon]; if(w){ let lv=p.equipmentEnhance[p.equipment.weapon]||0; p.atk+=w.atk+lv*3; } }
+  if(p.equipment.armor){ const a=ARMORS[p.equipment.armor]; if(a){ let lv=p.equipmentEnhance[p.equipment.armor]||0; p.def+=a.def+lv*2; } }
+  if(p.equipment.jewelry){ const j=JEWELRY[p.equipment.jewelry]; if(j){ let lv=p.equipmentEnhance[p.equipment.jewelry]||0; p.maxHp+=j.hp+lv*10; } }
+  getLearnedItemsByType('gongfa').forEach(name => { const g=GONGFA[name]; if(g){ if(g.hp)p.maxHp+=g.hp; if(g.atk)p.atk+=g.atk; if(g.def)p.def+=g.def; if(g.qi)p.maxQi+=g.qi; } });
+  getEquippedItemsByType('fabao').forEach(name => { const f=FABAO[name]; if(f){ if(f.hp)p.maxHp+=f.hp; if(f.atk)p.atk+=f.atk; if(f.def)p.def+=f.def; } });
+  if(p.battlePet!==null && p.pets[p.battlePet] && !p.pets[p.battlePet].isEgg){ const pet=p.pets[p.battlePet]; p.atk+=pet.atkBonus; p.def+=pet.defBonus; p.maxHp+=pet.hpBonus; }
+  p.atk+=(p.atkBuff||0);
+  if(p.equipment.weapon && WEAPONS[p.equipment.weapon]?.hpMultiplier) p.maxHp *= WEAPONS[p.equipment.weapon].hpMultiplier;
+  p.hp=Math.min(p.hp,p.maxHp); p.qi=Math.min(p.qi,p.maxQi);
+}
+function getLearnedItemsByType(type){ return player.inventory.filter(i=>i.type===type && i.learned).map(i=>i.name); }
+function getEquippedItemsByType(type){ return player.inventory.filter(i=>i.type===type && i.equipped).map(i=>i.name); }
+function getSpeed(p){ let t=1.0; p.linggen.forEach(g=>t+=(LING_SPEED[g]-1)); return Math.max(1,t); }
+
+// ========== 背包系统 ==========
+function addToInventory(item){
+  if(!item) return;
+  const exist = player.inventory.find(i=>i.name===item.name && i.type===item.type && i.learned===undefined && i.equipped===undefined);
+  if(exist && (item.type=='dan'||item.type=='other'||item.type=='egg')) exist.qty = (exist.qty||1)+1;
+  else {
+    const newItem = { id: Date.now()+Math.random(), name:item.name, type:item.type, qty:item.qty||1 };
+    if(item.type=='gongfa'||item.type=='wuji') newItem.learned=false;
+    if(item.type=='weapon'||item.type=='armor'||item.type=='jewelry'||item.type=='fabao') newItem.equipped=false;
+    player.inventory.push(newItem);
+  }
+}
+function removeFromInventory(id, qty=1){
+  const idx = player.inventory.findIndex(i=>i.id==id);
+  if(idx==-1) return;
+  const item = player.inventory[idx];
+  if(item.qty && item.qty>1){ item.qty-=qty; if(item.qty<=0) player.inventory.splice(idx,1); }
+  else player.inventory.splice(idx,1);
+}
+function randomDropItem(){
+  const r=Math.random();
+  if(r<0.2) return {name:Object.keys(DAN)[Math.floor(Math.random()*Object.keys(DAN).length)], type:'dan'};
+  if(r<0.5){
+    const t=Math.random();
+    if(t<0.33){ const w=Object.keys(WEAPONS).filter(x=>x!=='雨月喵柴刀')[Math.floor(Math.random()*(Object.keys(WEAPONS).length-1))]; return {name:w,type:'weapon'}; }
+    if(t<0.66){ const a=Object.keys(ARMORS)[Math.floor(Math.random()*Object.keys(ARMORS).length)]; return {name:a,type:'armor'}; }
+    return {name:Object.keys(JEWELRY)[Math.floor(Math.random()*Object.keys(JEWELRY).length)], type:'jewelry'};
+  }
+  if(r<0.8){
+    const t=Math.random();
+    if(t<0.33) return {name:Object.keys(GONGFA)[Math.floor(Math.random()*Object.keys(GONGFA).length)], type:'gongfa'};
+    if(t<0.66) return {name:Object.keys(WUJI)[Math.floor(Math.random()*Object.keys(WUJI).length)], type:'wuji'};
+    return {name:Object.keys(FABAO)[Math.floor(Math.random()*Object.keys(FABAO).length)], type:'fabao'};
+  }
+  return {name:'灵兽蛋', type:'egg'};
+}
+
+// ========== 全局物品操作 ==========
+function useDan(id){
+  const item = player.inventory.find(i=>i.id==id);
+  if(!item) return;
+  const d = DAN[item.name];
+  if(d.hpFull) player.hp = player.maxHp;
+  else if(d.heal) player.hp = Math.min(player.maxHp, player.hp + Math.floor(player.maxHp*d.heal));
+  else if(d.atkBuff){ player.atkBuff = d.atkBuff; recalc(player); }
+  else if(d.exp) player.exp += d.exp;
+  removeFromInventory(id);
+  save(); render();
+}
+function equipItem(id){
+  const item = player.inventory.find(i=>i.id==id);
+  if(!item) return;
+  if(item.type=='weapon'||item.type=='armor'||item.type=='jewelry'){
+    const slot = item.type;
+    if(player.equipment[slot]){
+      const old = player.inventory.find(i=>i.name===player.equipment[slot] && i.type===slot && i.equipped);
+      if(old) old.equipped = false;
+    }
+    player.equipment[slot] = item.name;
+    item.equipped = true;
+  } else if(item.type=='fabao') item.equipped = true;
+  recalc(player); save(); render();
+}
+function unequipItem(id){
+  const item = player.inventory.find(i=>i.id==id);
+  if(!item) return;
+  if(item.type=='weapon'||item.type=='armor'||item.type=='jewelry'){
+    if(player.equipment[item.type] === item.name) player.equipment[item.type] = null;
+  }
+  item.equipped = false;
+  recalc(player); save(); render();
+}
+function learnSkill(id){
+  const item = player.inventory.find(i=>i.id==id);
+  if(item) { item.learned = true; save(); render(); }
+}
+function hatchFromBag(id){
+  const item = player.inventory.find(i=>i.id==id);
+  if(!item || item.type!='egg') return;
+  if(player.spiritStones<50) { alert('灵石不足'); return; }
+  player.spiritStones -= 50;
+  removeFromInventory(id);
+  const species = Object.keys(PETS)[Math.floor(Math.random()*Object.keys(PETS).length)];
+  const q = Math.random()<0.1?"神品":Math.random()<0.3?"仙品":Math.random()<0.5?"灵品":"凡品";
+  player.pets.push({name:species,species,level:1,exp:0,quality:q,atkBonus:0,defBonus:0,hpBonus:0,isEgg:false});
+  updatePet(player.pets[player.pets.length-1]);
+  recalc(player); save(); render();
+}
+
+// ========== 存档 ==========
+const SAVE='xiuxian_final_fix';
+function save(){ if(player) localStorage.setItem(SAVE,JSON.stringify(player)); }
+function load(){
+  let d=localStorage.getItem(SAVE);
+  if(d){ try{
+    player=JSON.parse(d);
+    if(typeof player.linggen=='string') player.linggen=[player.linggen];
+    if(!player.pets) player.pets=[];
+    if(player.battlePet===undefined) player.battlePet=null;
+    if(!player.equipmentEnhance) player.equipmentEnhance={};
+    if(player.giftClaimed===undefined) player.giftClaimed=false;
+    if(!player.inventory) player.inventory=[];
+    if(!player.equipment) player.equipment={weapon:null,armor:null,jewelry:null};
+    if(player.weapon){ addToInventory({name:player.weapon,type:'weapon'}); player.weapon=null; }
+    if(player.armor){ addToInventory({name:player.armor,type:'armor'}); player.armor=null; }
+    if(player.jewelry){ addToInventory({name:player.jewelry,type:'jewelry'}); player.jewelry=null; }
+    if(player.gongfa){ player.gongfa.forEach(g=>addToInventory({name:g,type:'gongfa'})); player.gongfa=[]; }
+    if(player.wuji){ player.wuji.forEach(w=>addToInventory({name:w,type:'wuji'})); player.wuji=[]; }
+    if(player.fabao){ player.fabao.forEach(f=>addToInventory({name:f,type:'fabao'})); player.fabao=[]; }
+    recalc(player); return true;
+  }catch(e){ console.error(e); } }
+  return false;
+}
+
+// ========== 排行榜 ==========
+function genNPC(){
+  const names=["剑圣无名","魔尊血月","仙灵婉儿","铁骨老道","风清扬","白素贞","黄泉老祖","枯荣大师"];
+  return names.map(n=>({name:n,power:5000+Math.floor(Math.random()*8000),realm:Math.floor(Math.random()*7),stage:Math.floor(Math.random()*3)})).sort((a,b)=>b.power-a.power).slice(0,5);
+}
+function getLB(){ let r=localStorage.getItem('lb_fix'); return r?JSON.parse(r):genNPC(); }
+function saveLB(lb){ localStorage.setItem('lb_fix',JSON.stringify(lb)); }
+function submitLB(){
+  const p=player, power=calcPower(p); let lb=getLB();
+  lb.push({name:p.name,power,realm:p.realm,stage:p.stage}); lb.sort((a,b)=>b.power-a.power); if(lb.length>10) lb=lb.slice(0,10);
+  saveLB(lb); return lb;
+}
+function calcPower(p){ return (p.atk*2+p.def+p.maxHp)*(p.realm+1)*(p.stage+1); }
+function exportLB(){ const lb=getLB(); return btoa(encodeURIComponent(JSON.stringify(lb))); }
+function importLB(code){
+  try{
+    const lb=JSON.parse(decodeURIComponent(atob(code)));
+    if(!Array.isArray(lb)) throw new Error();
+    let cur=getLB(); cur=cur.concat(lb); cur.sort((a,b)=>b.power-a.power); cur=cur.slice(0,10);
+    saveLB(cur); return cur;
+  }catch(e){ alert('导入失败'); return null; }
+}
+
+// ========== 灵兽系统 ==========
+function addEgg(p){ if(!p.inventory.some(i=>i.type=='egg')) addToInventory({name:'灵兽蛋', type:'egg'}); }
+function updatePet(pet){ const base=PETS[pet.species]?.base||1; pet.atkBonus=base*pet.level+2; pet.defBonus=base*pet.level; pet.hpBonus=base*pet.level*5; }
+function feedPet(idx){ if(player.spiritStones<30) { alert('灵石不足'); return; } player.spiritStones-=30; const pet=player.pets[idx]; if(pet.isEgg) return; pet.exp+=20+Math.floor(Math.random()*10); const need=pet.level*15; while(pet.exp>=need){ pet.exp-=need; pet.level++; updatePet(pet); } recalc(player); save(); render(); }
+function setBattle(idx){ if(player.pets[idx]&&!player.pets[idx].isEgg){ player.battlePet=idx; recalc(player); save(); render(); } }
+
+// ========== 装备强化 ==========
+function enhanceEquipment(slot){
+  const name = player.equipment[slot]; if(!name) { alert('未装备'); return; }
+  const lv = player.equipmentEnhance[name]||0; if(lv>=10) { alert('已满级'); return; }
+  const cost = (lv+1)*20; if(player.spiritStones<cost) { alert('灵石不足'); return; }
+  player.spiritStones-=cost; player.equipmentEnhance[name]=lv+1; recalc(player); save(); render();
+}
+
+// ========== 抽奖系统 ==========
+function lottery(ten){
+  const cost=ten?900:100; if(player.spiritStones<cost) return [];
+  player.spiritStones-=cost; const res=[];
+  for(let i=0;i<(ten?10:1);i++) res.push(rollOnce());
+  recalc(player); save(); return res;
+}
+function rollOnce(){
+  const r=Math.random();
+  if(r<0.15){ player.spiritStones+=100; return "灵石 +100"; }
+  if(r<0.3){ player.hp=Math.min(player.maxHp,player.hp+30); return "回血30"; }
+  if(r<0.5){ player.pets.forEach(pet=>{if(!pet.isEgg){pet.exp+=50; const n=pet.level*15; while(pet.exp>=n){pet.exp-=n;pet.level++;updatePet(pet);}}}); return "灵兽丹"; }
+  if(r<0.7){ const item=randomDropItem(); if(item){ addToInventory(item); return `获得${item.name}`; } return "灵石 +30"; }
+  if(r<0.85){ const eqs=[...Object.keys(WEAPONS).filter(x=>x!=='雨月喵柴刀'),...Object.keys(ARMORS),...Object.keys(JEWELRY)]; const name=eqs[Math.floor(Math.random()*eqs.length)]; let t='weapon'; if(ARMORS[name]) t='armor'; else if(JEWELRY[name]) t='jewelry'; addToInventory({name,type:t}); return `获得${name}`; }
+  player.spiritStones+=200; return "🌟 灵石 +200";
+}
+
+// ========== 剧情系统 ==========
+function maybeStory(){
+  if(Math.random()<0.25){ const story=STORIES[Math.floor(Math.random()*STORIES.length)]; showStory(story); }
+  else addLog("探索未发现特别事件。");
+}
+function showStory(story){
+  let html=`<div class="panel story"><h3>📖 剧情事件</h3><p>${story.text}</p >`;
+  story.opt.forEach((o,i)=>html+=`<button class="btn small" onclick="chooseStory(${i})">${o.text}</button>`);
+  html+=`</div>`; document.getElementById('app').innerHTML=html;
+  window.currentStory=story;
+}
+function chooseStory(i){ if(window.currentStory) window.currentStory.opt[i].act(); window.currentStory=null; render(); }
+
+// ========== 界面变量 ==========
+let player=null, battleState=null, gameLog=[];
+
+// ========== 核心渲染 ==========
+function render(){
+  try{
+    if(!player){ showStart(); return; }
+    if(!player.giftClaimed){ showGift(); return; }
+    if(battleState){ renderBattle(); return; }
+    mainUI();
+  }catch(e){ document.getElementById('app').innerHTML=`<div class="panel" style="color:red">错误:${e.message}<br><button class="btn" onclick="localStorage.clear();location.reload();">重置</button></div>`; }
+}
+function showStart(){
+  document.getElementById('app').innerHTML = `
+    <div class="panel" style="text-align:center">
+      <h2 style="color:#cfb87c">踏入修真路</h2>
+      <input id="nameInput" placeholder="道号" maxlength="10">
+      <button class="btn" id="startBtn">开始修炼</button>
+    </div>`;
+  document.getElementById('startBtn').onclick = ()=>{
+    const name = document.getElementById('nameInput').value.trim();
+    player = createPlayer(name); addEgg(player);
+    recalc(player); player.hp=player.maxHp; player.qi=player.maxQi; save(); render();
+  };
+}
+function showGift(){
+  document.getElementById('app').innerHTML = `
+    <div class="panel" style="text-align:center">
+      <h2 style="color:#cfb87c">🎁 新手礼包</h2>
+      <p>灵石+200 | 续命丹 | 龙虎丹 | 培元丹 | 随机装备</p >
+      <button class="btn gold" id="claimGiftBtn">领取礼包</button>
+    </div>`;
+  document.getElementById('claimGiftBtn').onclick = ()=>{
+    player.spiritStones+=200;
+    addToInventory({name:'续命丹', type:'dan'}); addToInventory({name:'龙虎丹', type:'dan'});
+    addToInventory({name:'培元丹', type:'dan'}); addToInventory(randomDropItem());
+    player.giftClaimed=true; save(); render();
+  };
+}
+function mainUI(){
+  const p=player;
+  let lingShort=p.linggen.length===1?p.linggen[0]:p.linggen.slice(0,2).join(',')+(p.linggen.length>2?'等':'');
+  let petInfo=''; if(p.battlePet!==null&&p.pets[p.battlePet]&&!p.pets[p.battlePet].isEgg) petInfo=`| 🐾${p.pets[p.battlePet].name} Lv${p.pets[p.battlePet].level}`;
+  const status=`<div><b>${p.name}</b> <span class="badge">${lingShort}</span> ${MAJOR[p.realm]}·${MINOR[p.stage]}${petInfo}</div>
+    <div>修为:${p.exp}/${getNextExp()} ❤️${p.hp}/${p.maxHp} ⚡${p.qi}/${p.maxQi}</div>
+    <div>⚔️${p.atk} 🛡️${p.def} 💎${p.spiritStones}</div>`;
+  const menu=`
+    <div class="flex-row"><button class="btn" id="cultivate">修炼</button><button class="btn" id="breakthrough">突破</button></div>
+    <div class="flex-row"><button class="btn" id="explore">探索</button><button class="btn" id="shop">灵药阁</button></div>
+    <div class="flex-row">
+      <button class="btn small" id="petBtn">🐾灵兽</button>
+      <button class="btn small" id="lotteryBtn">🎰抽奖</button>
+      <button class="btn small" id="lbBtn">🏆排行</button>
+      <button class="btn small" id="bagBtn">🎒背包</button>
+    </div>
+    <div class="flex-row">
+      <button class="btn small" id="equipBtn">⚔️装备</button>
+      <button class="btn small" id="linggenBtn">灵根</button>
+    </div>
+    <button class="btn small" style="background:#2a2a2a" id="reset">重新开始</button>`;
+  document.getElementById('app').innerHTML=`<div class="panel">${status}</div><div class="panel">${menu}</div><div class="panel"><div id="log">${gameLog.map(l=>`<p>${l}</p >`).join('')}</div></div>`;
+  document.getElementById('cultivate').onclick=cultivate;
+  document.getElementById('breakthrough').onclick=breakthrough;
+  document.getElementById('explore').onclick=startExplore;
+  document.getElementById('shop').onclick=shopView;
+  document.getElementById('petBtn').onclick=petView;
+  document.getElementById('lotteryBtn').onclick=lotteryView;
+  document.getElementById('lbBtn').onclick=lbView;
+  document.getElementById('bagBtn').onclick=bagView;
+  document.getElementById('equipBtn').onclick=equipView;
+  document.getElementById('linggenBtn').onclick=showLinggen;
+  document.getElementById('reset').onclick=()=>{ if(confirm('重置进度？')){ localStorage.removeItem(SAVE); player=null; render(); } };
+  document.getElementById('log').scrollTop=document.getElementById('log').scrollHeight;
+}
+function getNextExp(){ const p=player; return p.stage<2?EXP_TABLE[p.realm].minor[p.stage+1]:EXP_TABLE[p.realm].major; }
+function addLog(m){ gameLog.push(m); if(gameLog.length>50) gameLog.shift(); render(); }
+
+// ========== 核心玩法 ==========
+function cultivate(){
+  const gain=Math.floor((10+player.realm*8+Math.floor(Math.random()*(10+player.realm*5)))*getSpeed(player));
+  player.exp+=gain; player.qi=Math.min(player.maxQi,player.qi+Math.floor(player.maxQi*0.2)); save(); addLog(`修炼 +${gain}修为`);
+}
+function breakthrough(){
+  const p=player; if(p.realm>=7&&p.stage>=2){ addLog('已达大乘圆满。'); return; }
+  const req=getNextExp(); if(p.exp<req){ addLog(`还需${req-p.exp}经验`); return; }
+  let rate=p.stage===2?Math.max(20,80-p.realm*6):85-p.realm*2;
+  if(Math.random()*100+1<=rate){
+    if(p.stage===2){ p.realm++; p.stage=0; } else p.stage++;
+    p.exp=0; recalc(p); p.hp=p.maxHp; p.qi=p.maxQi; save(); addLog(`🎉突破！${MAJOR[p.realm]}·${MINOR[p.stage]}`);
+  }else{ const loss=Math.floor(p.exp*0.25); p.exp=Math.max(0,p.exp-loss); save(); addLog(`💥突破失败，损失${loss}经验`); }
+}
+function startExplore(){
+  if(player.hp<=0){ addLog('重伤无法探索'); return; }
+  if(Math.random()<0.3){ maybeStory(); return; }
+  if(Math.random()<0.01){
+    const mob={name:"雨月喵～", mobType:'special', hp:10000, maxHp:10000, atk:0, def:0, expRwd:5000, stoneRwd:2000, dropChance:1.0, specialDrop:'雨月喵柴刀'};
+    battleState={mob, log:[`✨ 遭遇了【雨月喵～】！`]}; renderBattle(); return;
+  }
+  const rand=Math.random(); let mobType='normal';
+  if(rand<MOB_TYPES.boss.prob) mobType='boss';
+  else if(rand<MOB_TYPES.boss.prob+MOB_TYPES.elite.prob) mobType='elite';
+  const cfg=MOB_TYPES[mobType];
+  const names=["山贼","妖兽","邪修","石魔","毒蝎","幽冥鬼卒","血蝠","黑水玄蛇","金甲尸","梦魇"];
+  const lv=Math.min(Math.max(0,player.realm+Math.floor(Math.random()*3)-1),names.length-1);
+  const mob={
+    name:`${cfg.name} ${names[lv]}`, mobType,
+    hp:Math.floor((40+lv*35+Math.floor(Math.random()*(20+lv*10)))*cfg.mult),
+    maxHp:0, atk:Math.floor((5+lv*8+Math.floor(Math.random()*(5+lv*4)))*cfg.mult),
+    def:Math.floor((2+lv*5+Math.floor(Math.random()*(3+lv*2)))*cfg.mult),
+    expRwd:Math.floor((25+lv*20+Math.floor(Math.random()*30))*cfg.expMult),
+    stoneRwd:Math.floor((10+lv*15+Math.floor(Math.random()*20))*cfg.stoneMult),
+    dropChance:cfg.dropChance
+  };
+  mob.maxHp=mob.hp; battleState={mob, log:[`⚔️遭遇${mob.name}`]}; renderBattle();
+}
+function renderBattle(){
+  const {mob,log}=battleState;
+  let badgeClass=mob.mobType=='elite'?'elite-badge':mob.mobType=='boss'?'boss-badge':mob.mobType=='special'?'special-badge':'';
+  let wujiBtns='';
+  getLearnedItemsByType('wuji').forEach(wName=>{ const w=WUJI[wName]; if(w&&player.qi>=w.cost) wujiBtns+=`<button class="btn small green" onclick="window.useWuji('${wName}')">${wName}(${w.cost}气)</button>`; });
+  document.getElementById('app').innerHTML=`
+    <div class="panel">
+      <h3><span class="${badgeClass}">${mob.name}</span></h3>
+      <div>HP:${mob.hp}/${mob.maxHp} 攻${mob.atk} 防${mob.def}</div>
+      <div>你：❤️${player.hp}/${player.maxHp} ⚡${player.qi}/${player.maxQi}</div>
+      <button class="btn gold" onclick="window.playerAttack()">普通攻击</button>${wujiBtns}
+      <button class="btn small red" onclick="window.fleeBattle()">逃跑</button>
+      <div id="battleLog" style="background:#0f0f0f;padding:8px;margin-top:8px;max-height:120px;overflow-y:auto;">${log.join('<br>')}</div>
+    </div>`;
+}
+window.playerAttack = ()=>{ if(!battleState) return; const dmg=Math.max(1,player.atk-battleState.mob.def+Math.floor(Math.random()*5)); battleState.mob.hp-=dmg; battleState.log.push(`造成${dmg}伤害`); petAssist(); checkEnd(); };
+window.useWuji = (name)=>{ const w=WUJI[name]; if(!w||player.qi<w.cost) return; player.qi-=w.cost; const mob=battleState.mob; if(w.dmg){ const d=Math.max(1,player.atk+w.dmg-mob.def+Math.floor(Math.random()*5)); mob.hp-=d; battleState.log.push(`${name} 造成${d}伤害`); } else if(w.heal){ player.hp=Math.min(player.maxHp,player.hp+w.heal); battleState.log.push(`恢复${w.heal}HP`); } petAssist(); checkEnd(); };
+function petAssist(){ if(player.battlePet!==null&&player.pets[player.battlePet]&&!player.pets[player.battlePet].isEgg&&Math.random()<0.3){ const dmg=player.pets[player.battlePet].level*2; battleState.mob.hp-=dmg; battleState.log.push(`🐾灵兽灵魂一击 -${dmg}`); } }
+function checkEnd(){
+  if(battleState.mob.hp<=0){
+    player.exp+=battleState.mob.expRwd; player.spiritStones+=battleState.mob.stoneRwd;
+    let dropMsg='';
+    if(battleState.mob.specialDrop){ addToInventory({name:battleState.mob.specialDrop, type:'weapon'}); dropMsg=`\n🎁获得专属武器【${battleState.mob.specialDrop}】`; }
+    else if(Math.random()<(battleState.mob.dropChance||0.3)){ const item=randomDropItem(); if(item){ addToInventory(item); dropMsg=`\n🎁获得${item.name}`; } }
+    battleState.log.push(`✅胜利！经验+${battleState.mob.expRwd}灵石+${battleState.mob.stoneRwd}${dropMsg}`);
+    if(player.atkBuff){ player.atkBuff=0; recalc(player); } save(); endBattle();
+  }else{
+    const dmg=Math.max(1,battleState.mob.atk-player.def+Math.floor(Math.random()*5)); player.hp-=dmg;
+    battleState.log.push(`${battleState.mob.name}反击 -${dmg}`);
+    if(player.hp<=0){ player.spiritStones=Math.max(0,player.spiritStones-20); player.hp=1; player.atkBuff=0; save(); battleState.log.push('💀败北'); endBattle(); }
+    else{ save(); renderBattle(); }
+  }
+}
+window.fleeBattle = ()=>{ if(Math.random()<0.5){ battleState.log.push('逃跑成功'); } else { const dmg=Math.max(1,battleState.mob.atk-player.def+5); player.hp-=dmg; battleState.log.push('逃跑失败，受伤'); } save(); endBattle(); };
+function endBattle(){ gameLog=gameLog.concat(battleState.log); battleState=null; recalc(player); save(); render(); }
+
+// ========== 子系统界面 ==========
+function bagView(){
+  let html=`<div class="panel"><h3>🎒 背包</h3>`;
+  if(player.inventory.length===0) html+='<p>空空如也</p >';
+  else player.inventory.forEach(item=>{
+    let btn='';
+    if(item.type=='dan') btn=`<button onclick="useDan('${item.id}')">使用</button>`;
+    else if(item.type=='weapon'||item.type=='armor'||item.type=='jewelry') btn=item.equipped?`<button onclick="unequipItem('${item.id}')">卸下</button>`:`<button onclick="equipItem('${item.id}')">装备</button>`;
+    else if(item.type=='gongfa'||item.type=='wuji') btn=item.learned?'<span>已学</span>':`<button onclick="learnSkill('${item.id}')">学习</button>`;
+    else if(item.type=='fabao') btn=item.equipped?`<button onclick="unequipItem('${item.id}')">取下</button>`:`<button onclick="equipItem('${item.id}')">装备</button>`;
+    else if(item.type=='egg') btn=`<button onclick="hatchFromBag('${item.id}')">孵化(50)</button>`;
+    html+=`<div class="inv-item"><span>${item.name} ${item.qty>1?`x${item.qty}`:''} [${ITEM_TYPES[item.type]}]</span>${btn}</div>`;
+  });
+  html+='<button class="btn back-btn" onclick="render()">返回</button></div>';
+  document.getElementById('app').innerHTML=html;
+}
+function shopView(){
+  let html=`<div class="panel"><h3>🏪灵药阁</h3><p>灵石:${player.spiritStones}</p >
+    <button class="btn small" onclick="buyDan('续命丹',30)">续命丹 30</button>
+    <button class="btn small" onclick="buyDan('回春散',15)">回春散 15</button>
+    <button class="btn small" onclick="buyDan('龙虎丹',50)">龙虎丹 50</button>
+    <button class="btn small" onclick="buyDan('培元丹',40)">培元丹 40</button>
+    <button class="btn small" onclick="buyDan('凝气丹',80)">凝气丹 80</button>
+    <button class="btn small" onclick="buyRandom()">随机物品 80</button>
+    <button class="btn back-btn" onclick="render()">返回</button></div>`;
+  document.getElementById('app').innerHTML=html;
+  window.buyDan = (name,cost)=>{ if(player.spiritStones<cost) alert('灵石不足'); else{ player.spiritStones-=cost; addToInventory({name,type:'dan'}); save(); render(); } };
+  window.buyRandom = ()=>{ if(player.spiritStones<80) alert('灵石不足'); else{ player.spiritStones-=80; addToInventory(randomDropItem()); recalc(player); save(); render(); } };
+}
+function equipView(){
+  let html=`<div class="panel"><h3>⚔️已装备</h3>
+    <p>武器:${player.equipment.weapon||'无'} ${player.equipment.weapon?`+${player.equipmentEnhance[player.equipment.weapon]||0}`:''}</p >
+    <p>防具:${player.equipment.armor||'无'} ${player.equipment.armor?`+${player.equipmentEnhance[player.equipment.armor]||0}`:''}</p >
+    <p>饰品:${player.equipment.jewelry||'无'} ${player.equipment.jewelry?`+${player.equipmentEnhance[player.equipment.jewelry]||0}`:''}</p >
+    <button class="btn small" onclick="enhance('weapon')">强化武器</button>
+    <button class="btn small" onclick="enhance('armor')">强化防具</button>
+    <button class="btn small" onclick="enhance('jewelry')">强化饰品</button>
+    <button class="btn back-btn" onclick="render()">返回</button></div>`;
+  document.getElementById('app').innerHTML=html;
+  window.enhance = (slot)=>{ enhanceEquipment(slot); };
+}
+function petView(){
+  let html=`<div class="panel"><h3>🐾灵兽</h3>`;
+  player.pets.forEach((p,i)=>{
+    if(p.isEgg) html+=`<div class="pet-card">🥚蛋</div>`;
+    else html+=`<div class="pet-card"><b>${p.name}</b> ${p.quality} Lv${p.level} <button class="btn small" onclick="feedPet(${i})">喂食(30)</button> ${player.battlePet===i?'出战':`<button class="btn small" onclick="setBattle(${i})">出战</button>`}</div>`;
+  });
+  html+='<button class="btn back-btn" onclick="render()">返回</button></div>';
+  document.getElementById('app').innerHTML=html;
+}
+function lotteryView(){
+  document.getElementById('app').innerHTML=`<div class="panel"><h3>🎰抽奖</h3><p>灵石:${player.spiritStones}</p ><button class="btn" onclick="doLottery(false)">单抽100</button><button class="btn gold" onclick="doLottery(true)">十连900</button><div id="lotteryRes"></div><button class="btn back-btn" onclick="render()">返回</button></div>`;
+  window.doLottery = (ten)=>{ const r=lottery(ten); document.getElementById('lotteryRes').innerHTML=r.map(x=>`<p>${x}</p >`).join(''); recalc(player); save(); };
+}
+function lbView(){
+  const lb=getLB(); let list=lb.map((e,i)=>`<p>${i+1}. ${e.name} 战力${e.power}</p >`).join('');
+  document.getElementById('app').innerHTML=`<div class="panel"><h3>🏆排行榜</h3>${list}
+    <button class="btn small" onclick="submitLB();lbView();">提交排名</button>
+    <button class="btn small" onclick="exportCode()">导出排名</button>
+    <button class="btn small" onclick="importCode()">导入排名</button>
+    <button class="btn back-btn" onclick="render()">返回</button></div>`;
+  window.exportCode = ()=>{ const code=exportLB(); prompt('复制排名码:',code); };
+  window.importCode = ()=>{ const code=prompt('粘贴排名码:'); if(code) importLB(code); lbView(); };
+}
+function showLinggen(){
+  let html=''; player.linggen.forEach(g=>html+=`<p>${g} 速度+${Math.floor((LING_SPEED[g]-1)*100)}%</p >`);
+  html+=`<p>总加成：${Math.floor((getSpeed(player)-1)*100)}%</p >`;
+  document.getElementById('app').innerHTML=`<div class="panel"><h3>灵根</h3>${html}<button class="btn back-btn" onclick="render()">返回</button></div>`;
+}
+
+// ========== 启动 ==========
+if(!load()) player = null;
+render();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
